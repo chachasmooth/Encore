@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-23
+
+Tested on one Mac only, running both roles. Not yet verified across two.
+
 ### Security
 
 - **Breaking: the pairing code is twelve characters instead of six digits.** Six
@@ -22,6 +26,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   stopped sharing.
 - The spare tries every host it finds instead of only the first, so a leftover
   listing or a second host on the network no longer stops it pairing.
+
+### Changed
+
+- The README no longer says Apple offers no way to do this. AirPlay to Mac does,
+  and is worth trying first.
 
 ## [0.3.0] - 2026-08-02
 
@@ -151,6 +160,7 @@ across two Macs over Wi-Fi, with windows dragged onto it and staying there.
 - Relies on private Apple API, so a macOS update can break it. Detected and
   reported as a clear error rather than a crash.
 
-[Unreleased]: https://github.com/chachasmooth/Encore/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/chachasmooth/Encore/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/chachasmooth/Encore/releases/tag/v0.4.0
 [0.3.0]: https://github.com/chachasmooth/Encore/releases/tag/v0.3.0
 [0.2.0]: https://github.com/chachasmooth/Encore/releases/tag/v0.2.0
