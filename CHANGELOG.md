@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-12-23
+
+Pairs with 0.4.0. Tested on one Mac only, like 0.4.0.
+
+### Security
+
+- The spare no longer saves a picture of the shared screen each time it
+  connects. It is now an off-by-default troubleshooting setting, described in the
+  README. Earlier versions left one at `~/Library/Logs/Encore/client-keyframe.png`
+  on the spare, which is safe to delete.
+
 ## [0.4.0] - 2026-12-23
 
 Tested on one Mac only, running both roles. Not yet verified across two.
@@ -160,7 +171,8 @@ across two Macs over Wi-Fi, with windows dragged onto it and staying there.
 - Relies on private Apple API, so a macOS update can break it. Detected and
   reported as a clear error rather than a crash.
 
-[Unreleased]: https://github.com/chachasmooth/Encore/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/chachasmooth/Encore/compare/v0.4.1...HEAD
+[0.4.1]: https://github.com/chachasmooth/Encore/releases/tag/v0.4.1
 [0.4.0]: https://github.com/chachasmooth/Encore/releases/tag/v0.4.0
 [0.3.0]: https://github.com/chachasmooth/Encore/releases/tag/v0.3.0
 [0.2.0]: https://github.com/chachasmooth/Encore/releases/tag/v0.2.0

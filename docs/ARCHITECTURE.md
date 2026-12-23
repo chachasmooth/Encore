@@ -257,10 +257,11 @@ all look right and the output is wrong, stop reading numbers and capture the
 pixels. Three throwaway harnesses settled in ten minutes what two days of
 theorising did not.
 
-The client now decodes its first keyframe a second time, on purpose, and writes
-it to `~/Library/Logs/Encore/client-keyframe.png`. It also counts keyframes
-separately from frames, because a stream carrying deltas and no keyframes cannot
-be decoded at all and looks healthy by frame count alone.
+The client now decodes its first keyframe a second time, on purpose, and
+measures it. With the `SaveFirstKeyframe` default set it also writes it to
+`~/Library/Logs/Encore/client-keyframe.png`. It also counts keyframes separately
+from frames, because a stream carrying deltas and no keyframes cannot be decoded
+at all and looks healthy by frame count alone.
 
 The latency target is **under 30 ms glass-to-glass**, still unmeasured. Past
 roughly 60 ms it stops feeling like a monitor and starts feeling like screen
