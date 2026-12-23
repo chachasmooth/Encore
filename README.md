@@ -34,7 +34,7 @@ Verified across two Macs over Wi-Fi, an M5 MacBook Air streaming to an M1 Air: 4
 
 Still rough in places. It has been tested by one person, so expect to find things I have not.
 
-**Version 0.4.0 has only been tested on one Mac**, with the host and the spare running side by side on macOS 27. The two-Mac results above are from earlier versions. I no longer have a second Mac, so if you have two, a [compatibility report](https://github.com/chachasmooth/Encore/issues/new?template=compatibility_report.yml) would really help, even if everything works.
+**Versions 0.4.0 and 0.4.1 have only been tested on one Mac**, with the host and the spare running side by side on macOS 27. The two-Mac results above are from earlier versions. I no longer have a second Mac, so if you have two, a [compatibility report](https://github.com/chachasmooth/Encore/issues/new?template=compatibility_report.yml) would really help, even if everything works.
 
 I am not a developer and this is my first project, which is worth knowing before you read the source.
 
@@ -232,7 +232,7 @@ Only one virtual display can exist on the machine at a time. Not one per process
 - [x] Client rendering the stream fullscreen
 - [x] Single app bundle with a host and client role picker
 - [x] Verify across two machines over real Wi-Fi, windows and all (before 0.4.0)
-- [ ] Verify 0.4.0 across two machines
+- [ ] Verify 0.4.x across two machines
 - [ ] Measure true glass-to-glass latency
 - [ ] Work out why the stream settles around 47 fps rather than 60
 - [ ] Signed, notarized releases
