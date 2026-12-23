@@ -196,10 +196,16 @@ they arrive. `StreamProtocol` extracts them, sends them as their own message
 before the first frame, and rebuilds a format description on the far side.
 
 **Pairing is the security boundary, not a convenience.** Anything that connects
-sees the host's screen. A six digit code shown on the host is hashed into a TLS
+sees the host's screen. A twelve character code shown on the host is hashed into a TLS
 pre-shared key that both ends derive independently, so a machine without the code
 cannot complete the handshake and never receives a frame. The probe tests this by
 attempting a connection with a deliberately wrong code and requiring it to fail.
+
+The code is long because a handshake lets an attacker test guesses offline, so
+limiting attempts on the host would not protect a short one. The cipher suite is
+`ECDHE_PSK`, chosen explicitly because Network framework otherwise picks one
+without forward secrecy. The host's single client slot is claimed only after a
+handshake succeeds, and unfinished handshakes are cut off after five seconds.
 
 **Queued frames are latency.** Every frame waiting behind another is one the
 viewer sees late, so the sender allows at most two writes in flight and discards

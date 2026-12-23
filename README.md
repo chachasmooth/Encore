@@ -19,7 +19,7 @@ Turn it into a second display for your new one.
 
 ## Status
 
-It works end to end. Install it on both Macs, pair them with a six digit code, and the spare becomes a second display you can drag windows onto.
+It works end to end. Install it on both Macs, pair them with a short code, and the spare becomes a second display you can drag windows onto.
 
 Verified across two Macs over Wi-Fi, an M5 MacBook Air streaming to an M1 Air: 47 to 49 fps, peaking at 51 Mb/s while a window was dragged around. Windows dropped onto the second screen land there and stay there. The cursor crosses onto it.
 
@@ -36,7 +36,7 @@ Still rough in places. It has been tested by one person on two machines, so expe
 
 ## What it does
 
-Open Encore on both Macs, pair them with a six digit code, and the spare one becomes a second display for the main one. Drag windows onto it, park your reference docs there, extend your desktop the way you would with any monitor.
+Open Encore on both Macs, pair them with a short code, and the spare one becomes a second display for the main one. Drag windows onto it, park your reference docs there, extend your desktop the way you would with any monitor.
 
 macOS treats it as attached hardware. The cursor crosses onto it. Windows remember where they were. It appears in System Settings alongside anything else you have plugged in.
 
@@ -60,7 +60,7 @@ A compressed stream needs a few Mb/s, which any modern Wi-Fi handles comfortably
 
 A Thunderbolt cable or a pair of USB-C Ethernet adapters will both be faster and steadier, and they work with no extra setup because the transport is ordinary TCP over whichever interface exists. Neither is required.
 
-Encore pairs with a six digit code shown on the host. That code becomes the TLS pre-shared key for the connection, so a machine that does not have it cannot complete the handshake and never receives a frame.
+Encore pairs with a twelve character code shown on the host, new each time you start it. That code becomes the TLS pre-shared key for the connection, so a machine that does not have it cannot complete the handshake and never receives a frame. Both Macs need the same version of Encore.
 
 ### Supported panels
 
@@ -126,7 +126,7 @@ xattr -dr com.apple.quarantine /Applications/Encore.app
 
 Open Encore on both Macs.
 
-On the Mac you want to extend, choose **Extend this Mac**, pick which MacBook is acting as the screen and which edge it sits on, then press Start. It shows a six digit code.
+On the Mac you want to extend, choose **Extend this Mac**, pick which MacBook is acting as the screen and which edge it sits on, then press Start. It shows a twelve character code.
 
 On the spare, choose **Be the second screen** and enter that code. It fills the screen and starts drawing. Escape leaves fullscreen, and the host has a Stop button that ends the session from the other end.
 

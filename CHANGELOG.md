@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+
+- **Breaking: the pairing code is twelve characters instead of six digits.** Six
+  digits could be guessed from a captured handshake. Update Encore on both Macs.
+- Connections now have forward secrecy, so learning a code later does not
+  decrypt traffic recorded earlier.
+- A machine that connects without finishing the handshake can no longer block
+  the real client from pairing.
+
 ## [0.3.0] - 2026-08-02
 
 Renamed from Understudy to Encore.

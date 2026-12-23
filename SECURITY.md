@@ -28,15 +28,15 @@ Encore is worth thinking about carefully, because of what it handles:
   those frames to reach an unintended destination is a serious bug.
 - **It opens a network listener.** The host advertises itself over Bonjour and
   accepts connections. Anything that can connect can see the extended desktop.
-  Access is gated by a six digit code shown on the host, which becomes the TLS
+  Access is gated by a twelve character code shown on the host, which becomes the TLS
   pre-shared key for the connection, so a peer without it cannot complete the
   handshake and never receives a frame. Weaknesses in that pairing are the most
   security-relevant part of the project.
-- **The code is six digits and generated per session.** That is short. It is
-  chosen to be typed by a person looking at another screen in the same room,
-  which is the intended threat model. If you can reach the listener and are
-  willing to grind the handshake, say so in a report rather than assuming it is
-  a known trade-off.
+- **The code is twelve random characters, generated per session.** That is
+  about 59 bits, long enough that guessing it from a captured handshake is not
+  practical in the life of a session. The connection also uses an ephemeral key
+  exchange, so learning a code later does not decrypt traffic recorded earlier.
+  Versions up to 0.3.0 used six digits and had neither property.
 - **It uses private system API.** This is a stability and compatibility risk
   rather than a security one. The calls create a display and do not elevate
   privileges, though it is still worth knowing about.
