@@ -119,4 +119,25 @@ final class PairingHandshakeTests: XCTestCase {
         }
         XCTAssertEqual(status, "The other Mac stopped sharing.")
     }
+
+    func testFindsTheRightHostAmongDeadAndUnrelatedOnes() {
+        let other = StreamServer(pairingCode: "ZZZZ-ZZZZ-ZZZZ", serviceName: nil)
+        defer { other.stop() }
+        let ready = expectation(description: "other host listening")
+        other.start { _ in ready.fulfill() }
+        wait(for: [ready], timeout: 5)
+
+        let session = ClientSession(pairingCode: code)
+        defer { session.stop() }
+        let paired = expectation(description: "paired")
+        session.onConnected = { paired.fulfill() }
+        // Nothing listens on port 1. The real host comes last, since the bug was
+        // committing to whichever came first.
+        for port in [1, NWEndpoint.Port(rawValue: other.port!)!, port!] {
+            session.connect(to: .hostPort(host: "127.0.0.1", port: port))
+        }
+        wait(for: [paired], timeout: 3)
+        XCTAssertTrue(server.isConnected)
+        XCTAssertFalse(other.isConnected)
+    }
 }

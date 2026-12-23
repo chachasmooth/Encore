@@ -20,6 +20,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - A failed pairing now says to check the code, instead of claiming the other Mac
   stopped sharing.
+- The spare tries every host it finds instead of only the first, so a leftover
+  listing or a second host on the network no longer stops it pairing.
 
 ## [0.3.0] - 2026-08-02
 

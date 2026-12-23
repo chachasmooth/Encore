@@ -293,18 +293,20 @@ public final class StreamClient {
     }
 
     private var browser: NWBrowser?
+    /// The host that accepted the code. Only set once a handshake has completed.
     private var connection: NWConnection?
+    /// Hosts being tried. More than one, because macOS can go on listing a host
+    /// that has gone, and only the handshake shows which is alive and has the code.
+    private var candidates: [NWConnection] = []
     /// TCP delivers a byte stream with no message boundaries, so partial
     /// messages accumulate here until a whole one is available.
     private var buffer = Data()
 
     public var onMessage: ((StreamMessage) -> Void)?
     public var onConnected: (() -> Void)?
+    /// The paired host went away. Not called for hosts that never paired.
     public var onDisconnected: ((Error?) -> Void)?
     public var onError: ((Error) -> Void)?
-    /// Connection is stuck retrying rather than failing outright. Usually a host
-    /// that is advertising but not listening, or a wrong pairing code.
-    public var onWaiting: ((NWError) -> Void)?
     /// Reports hosts as Bonjour finds them, for a picker.
     public var onHostsChanged: (([NWBrowser.Result]) -> Void)?
 
@@ -327,32 +329,45 @@ public final class StreamClient {
         browser.start(queue: queue)
     }
 
+    /// Tries a host. May be called for several; the first to pair wins and the
+    /// rest are dropped. One that cannot pair may never report failing, so the
+    /// caller needs its own time limit.
     public func connect(to endpoint: NWEndpoint) {
-        let connection = NWConnection(to: endpoint,
-                                      using: StreamTransport.parameters(pairingCode: pairingCode))
-        connection.stateUpdateHandler = { [weak self] state in
-            guard let self else { return }
+        let candidate = NWConnection(to: endpoint,
+                                     using: StreamTransport.parameters(pairingCode: pairingCode))
+        candidate.stateUpdateHandler = { [weak self, weak candidate] state in
+            guard let self, let candidate else { return }
             switch state {
             case .ready:
+                guard connection == nil else { return candidate.cancel() }
+                connection = candidate
+                candidates.filter { $0 !== candidate }.forEach { $0.cancel() }
+                candidates.removeAll()
+                // Left running, it would go on offering hosts to a paired client.
+                browser?.cancel()
+                browser = nil
                 onConnected?()
                 receive()
             case .failed(let error):
-                onDisconnected?(error)
+                drop(candidate, error: error)
             case .cancelled:
-                onDisconnected?(nil)
-            case .waiting(let error):
-                // Network framework retries a waiting connection forever without
-                // ever reaching .failed. Left unreported it looks exactly like a
-                // successful connection that has gone quiet, so it has to be
-                // surfaced or a wrong code and a dead host are indistinguishable
-                // from working.
-                onWaiting?(error)
+                drop(candidate, error: nil)
             default:
                 break
             }
         }
-        self.connection = connection
-        connection.start(queue: queue)
+        onQueue {
+            guard connection == nil else { return }
+            candidates.append(candidate)
+            candidate.start(queue: queue)
+        }
+    }
+
+    private func drop(_ dropped: NWConnection, error: Error?) {
+        candidates.removeAll { $0 === dropped }
+        guard connection === dropped else { return }
+        connection = nil
+        onDisconnected?(error)
     }
 
     private func receive() {
@@ -369,7 +384,7 @@ public final class StreamClient {
                 return
             }
             if isComplete {
-                onDisconnected?(nil)
+                connection?.cancel()
                 return
             }
             receive()
@@ -391,8 +406,10 @@ public final class StreamClient {
 
     public func disconnect() {
         onQueue {
+            // Cleared by drop() once cancelled, so the disconnect is reported.
             connection?.cancel()
-            connection = nil
+            candidates.forEach { $0.cancel() }
+            candidates.removeAll()
             browser?.cancel()
             browser = nil
             buffer.removeAll()
