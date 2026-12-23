@@ -8,21 +8,58 @@ import Network
 /// both ends turn into the same TLS pre-shared key. Anything that cannot derive
 /// that key cannot complete the handshake, so an unpaired machine on the same
 /// network never gets as far as receiving a frame.
+///
+/// The length is what makes it safe. A handshake gives an attacker something to
+/// check guesses against in private, so the code has to survive unlimited
+/// guessing, which six digits did not. Twelve characters from this alphabet is
+/// about 59 bits.
 public enum PairingCode {
+    public static let length = 12
+
+    /// No 0/O, 1/I/L or U, so nothing on the host's screen can be misread.
+    static let alphabet = "23456789ABCDEFGHJKMNPQRSTVWXYZ"
+
     public static func random() -> String {
-        String(format: "%06u", UInt32.random(in: 0..<1_000_000))
+        // randomElement() draws from the system's cryptographic generator.
+        formatted(String((0..<length).map { _ in alphabet.randomElement()! }))
+    }
+
+    /// Strips whatever a person adds or gets wrong while typing: case, spaces,
+    /// dashes, and characters no code contains.
+    static func normalized(_ input: String) -> String {
+        String(input.uppercased().filter(alphabet.contains).prefix(length))
+    }
+
+    /// Groups of four, for reading aloud and typing: `ABCD-EFGH-JKMN`.
+    public static func formatted(_ input: String) -> String {
+        let code = Array(normalized(input))
+        return stride(from: 0, to: code.count, by: 4)
+            .map { String(code[$0..<min($0 + 4, code.count)]) }
+            .joined(separator: "-")
+    }
+
+    public static func isComplete(_ input: String) -> Bool {
+        normalized(input).count == length
     }
 
     /// Derives the shared key. The prefix keeps this key distinct from anything
-    /// else the same digits might be used for.
+    /// else the same characters might be used for.
     static func preSharedKey(for code: String) -> Data {
-        Data(SHA256.hash(data: Data("encore-pairing-v1:\(code)".utf8)))
+        Data(SHA256.hash(data: Data("encore-pairing-v2:\(normalized(code))".utf8)))
     }
 }
 
 public enum StreamTransport {
     /// Bonjour service type both ends use to find each other.
     public static let serviceType = "_encore._tcp"
+
+    /// TLS_ECDHE_PSK_WITH_CHACHA20_POLY1305_SHA256, which Apple's enum does not name.
+    ///
+    /// Network framework only does pre-shared keys over TLS 1.2, and left to
+    /// itself picks a suite whose keys come from the code alone, so learning the
+    /// code later would unlock a recording made earlier. The ECDHE half adds a
+    /// throwaway key per connection, which prevents that.
+    static let cipherSuite = tls_ciphersuite_t(rawValue: 0xCCAC)!
 
     static func parameters(pairingCode: String) -> NWParameters {
         let tls = NWProtocolTLS.Options()
@@ -38,7 +75,7 @@ public enum StreamTransport {
             }
         }
         sec_protocol_options_append_tls_ciphersuite(
-            tls.securityProtocolOptions, tls_ciphersuite_t.AES_128_GCM_SHA256)
+            tls.securityProtocolOptions, cipherSuite)
 
         let tcp = NWProtocolTCP.Options()
         // Nagle's algorithm holds small writes back to batch them, which is
@@ -60,8 +97,14 @@ public final class StreamServer {
     /// viewer sees late. Better to discard and show the newest.
     private static let maxInFlight = 2
 
+    /// How long a machine gets to prove it has the code before being hung up on.
+    static let handshakeTimeout: TimeInterval = 5
+
+    /// Enough for a few honest retries, few enough not to run out of sockets.
+    private static let maxPending = 16
+
     private let pairingCode: String
-    private let serviceName: String
+    private let serviceName: String?
     private let queue = DispatchQueue(label: "com.encore.server")
 
     /// Marks `queue` so code can tell whether it is already running on it.
@@ -78,7 +121,10 @@ public final class StreamServer {
     }
 
     private var listener: NWListener?
+    /// The paired client. Only ever set once a handshake has completed.
     private var connection: NWConnection?
+    /// Connections that have not proved they have the code yet.
+    private var pending: [NWConnection] = []
     private var inFlight = 0
 
     /// Frames discarded because the link could not keep up.
@@ -92,7 +138,9 @@ public final class StreamServer {
     public var onClientDisconnected: ((Error?) -> Void)?
     public var onError: ((Error) -> Void)?
 
-    public init(pairingCode: String, serviceName: String) {
+    /// - Parameter serviceName: Name to advertise over Bonjour, or nil to listen
+    ///   without being discoverable.
+    public init(pairingCode: String, serviceName: String?) {
         self.pairingCode = pairingCode
         self.serviceName = serviceName
         queue.setSpecific(key: Self.queueKey, value: ())
@@ -101,8 +149,10 @@ public final class StreamServer {
     public func start(completion: @escaping (Error?) -> Void) {
         do {
             let listener = try NWListener(using: StreamTransport.parameters(pairingCode: pairingCode))
-            listener.service = NWListener.Service(name: serviceName,
-                                                  type: StreamTransport.serviceType)
+            if let serviceName {
+                listener.service = NWListener.Service(name: serviceName,
+                                                      type: StreamTransport.serviceType)
+            }
             // Reported exactly once. Previously only .ready and .failed were
             // handled, so a listener stuck in .waiting never reported anything
             // and the host looked started while nothing was accepting
@@ -145,27 +195,46 @@ public final class StreamServer {
     private func adopt(_ incoming: NWConnection) {
         // One client for now. A second would need its own virtual display
         // anyway, which macOS does not currently allow in a single process.
-        guard connection == nil else {
+        guard connection == nil, pending.count < Self.maxPending else {
             incoming.cancel()
             return
         }
-        connection = incoming
-        incoming.stateUpdateHandler = { [weak self] state in
-            guard let self else { return }
+        // Not `connection` yet. Claiming the only slot before the handshake let
+        // any machine on the network lock the real client out by connecting and
+        // saying nothing.
+        pending.append(incoming)
+        incoming.stateUpdateHandler = { [weak self, weak incoming] state in
+            guard let self, let incoming else { return }
             switch state {
             case .ready:
+                pending.removeAll { $0 === incoming }
+                guard connection == nil else { return incoming.cancel() }
+                connection = incoming
                 onClientConnected?()
             case .failed(let error):
-                connection = nil
-                onClientDisconnected?(error)
+                drop(incoming, error: error)
+                incoming.cancel()
             case .cancelled:
-                connection = nil
-                onClientDisconnected?(nil)
+                drop(incoming, error: nil)
             default:
                 break
             }
         }
         incoming.start(queue: queue)
+
+        queue.asyncAfter(deadline: .now() + Self.handshakeTimeout) { [weak self, weak incoming] in
+            guard let self, let incoming, pending.contains(where: { $0 === incoming }) else { return }
+            incoming.cancel()
+        }
+    }
+
+    /// Forgets a connection, reporting it only if it was the paired client. A
+    /// stranger failing to pair is not a client disconnecting.
+    private func drop(_ dropped: NWConnection, error: Error?) {
+        pending.removeAll { $0 === dropped }
+        guard connection === dropped else { return }
+        connection = nil
+        onClientDisconnected?(error)
     }
 
     public var isConnected: Bool {
@@ -200,6 +269,8 @@ public final class StreamServer {
         onQueue {
             connection?.cancel()
             connection = nil
+            pending.forEach { $0.cancel() }
+            pending.removeAll()
             listener?.cancel()
             listener = nil
         }
@@ -222,18 +293,20 @@ public final class StreamClient {
     }
 
     private var browser: NWBrowser?
+    /// The host that accepted the code. Only set once a handshake has completed.
     private var connection: NWConnection?
+    /// Hosts being tried. More than one, because macOS can go on listing a host
+    /// that has gone, and only the handshake shows which is alive and has the code.
+    private var candidates: [NWConnection] = []
     /// TCP delivers a byte stream with no message boundaries, so partial
     /// messages accumulate here until a whole one is available.
     private var buffer = Data()
 
     public var onMessage: ((StreamMessage) -> Void)?
     public var onConnected: (() -> Void)?
+    /// The paired host went away. Not called for hosts that never paired.
     public var onDisconnected: ((Error?) -> Void)?
     public var onError: ((Error) -> Void)?
-    /// Connection is stuck retrying rather than failing outright. Usually a host
-    /// that is advertising but not listening, or a wrong pairing code.
-    public var onWaiting: ((NWError) -> Void)?
     /// Reports hosts as Bonjour finds them, for a picker.
     public var onHostsChanged: (([NWBrowser.Result]) -> Void)?
 
@@ -256,32 +329,45 @@ public final class StreamClient {
         browser.start(queue: queue)
     }
 
+    /// Tries a host. May be called for several; the first to pair wins and the
+    /// rest are dropped. One that cannot pair may never report failing, so the
+    /// caller needs its own time limit.
     public func connect(to endpoint: NWEndpoint) {
-        let connection = NWConnection(to: endpoint,
-                                      using: StreamTransport.parameters(pairingCode: pairingCode))
-        connection.stateUpdateHandler = { [weak self] state in
-            guard let self else { return }
+        let candidate = NWConnection(to: endpoint,
+                                     using: StreamTransport.parameters(pairingCode: pairingCode))
+        candidate.stateUpdateHandler = { [weak self, weak candidate] state in
+            guard let self, let candidate else { return }
             switch state {
             case .ready:
+                guard connection == nil else { return candidate.cancel() }
+                connection = candidate
+                candidates.filter { $0 !== candidate }.forEach { $0.cancel() }
+                candidates.removeAll()
+                // Left running, it would go on offering hosts to a paired client.
+                browser?.cancel()
+                browser = nil
                 onConnected?()
                 receive()
             case .failed(let error):
-                onDisconnected?(error)
+                drop(candidate, error: error)
             case .cancelled:
-                onDisconnected?(nil)
-            case .waiting(let error):
-                // Network framework retries a waiting connection forever without
-                // ever reaching .failed. Left unreported it looks exactly like a
-                // successful connection that has gone quiet, so it has to be
-                // surfaced or a wrong code and a dead host are indistinguishable
-                // from working.
-                onWaiting?(error)
+                drop(candidate, error: nil)
             default:
                 break
             }
         }
-        self.connection = connection
-        connection.start(queue: queue)
+        onQueue {
+            guard connection == nil else { return }
+            candidates.append(candidate)
+            candidate.start(queue: queue)
+        }
+    }
+
+    private func drop(_ dropped: NWConnection, error: Error?) {
+        candidates.removeAll { $0 === dropped }
+        guard connection === dropped else { return }
+        connection = nil
+        onDisconnected?(error)
     }
 
     private func receive() {
@@ -298,7 +384,7 @@ public final class StreamClient {
                 return
             }
             if isComplete {
-                onDisconnected?(nil)
+                connection?.cancel()
                 return
             }
             receive()
@@ -320,8 +406,10 @@ public final class StreamClient {
 
     public func disconnect() {
         onQueue {
+            // Cleared by drop() once cancelled, so the disconnect is reported.
             connection?.cancel()
-            connection = nil
+            candidates.forEach { $0.cancel() }
+            candidates.removeAll()
             browser?.cancel()
             browser = nil
             buffer.removeAll()

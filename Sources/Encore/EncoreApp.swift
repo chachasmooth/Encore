@@ -141,7 +141,7 @@ struct HostView: View {
                 VStack(spacing: 4) {
                     Text("Pairing code").font(.caption).foregroundStyle(.secondary)
                     Text(session.pairingCode)
-                        .font(.system(size: 46, weight: .medium, design: .monospaced))
+                        .font(.system(size: 40, weight: .medium, design: .monospaced))
                         .textSelection(.enabled)
                 }
 
@@ -317,30 +317,29 @@ struct ClientView: View {
             } else {
                 VStack(spacing: 20) {
                     Text("Enter the code from your other Mac").font(.title2)
-                    TextField("000000", text: $code)
+                    TextField("XXXX-XXXX-XXXX", text: $code)
                         // Plain style with an explicit height, because a bordered
                         // field sizes itself for body text and clips large digits.
                         .textFieldStyle(.plain)
                         .font(.system(size: 30, weight: .medium, design: .monospaced))
                         .multilineTextAlignment(.center)
-                        .frame(width: 200, height: 48)
+                        .frame(width: 320, height: 48)
                         .background(RoundedRectangle(cornerRadius: 10)
                             .fill(Color.primary.opacity(0.1)))
                         .onChange(of: code) { _, new in
-                            // Codes are always six digits, so anything else is a
-                            // typo worth swallowing rather than overflowing with.
-                            let digits = new.filter(\.isNumber)
-                            if digits != new || digits.count > 6 {
-                                code = String(digits.prefix(6))
-                            }
+                            // Adds the dashes and swallows anything a code never
+                            // contains, so what is typed matches the other screen.
+                            let tidy = PairingCode.formatted(new)
+                            if tidy != new { code = tidy }
                         }
                         .onSubmit(connect)
                     Button("Connect", action: connect)
                         .buttonStyle(.borderedProminent)
                         .controlSize(.large)
-                        .disabled(code.count != 6 || session != nil)
+                        .disabled(!PairingCode.isComplete(code) || session != nil)
                     if !statusText.isEmpty {
                         Text(statusText).font(.callout).foregroundStyle(.secondary)
+                            .multilineTextAlignment(.center)
                     }
                 }
                 .padding(40)
@@ -378,7 +377,7 @@ struct ClientView: View {
     }
 
     private func connect() {
-        guard code.count == 6, session == nil else { return }
+        guard PairingCode.isComplete(code), session == nil else { return }
         let session = ClientSession(pairingCode: code)
         session.onStatus = { text in DispatchQueue.main.async { statusText = text } }
         session.onFirstKeyframeInspected = { summary in
@@ -397,7 +396,6 @@ struct ClientView: View {
                 // Leave fullscreen before anything else, or the window is left
                 // as a black fullscreen shell with no way back to the code entry.
                 showingVideo = false
-                statusText = "The other Mac stopped sharing."
                 layer.flush()
                 self.session = nil
                 leaveFullScreenAndResize(windowBox.window)

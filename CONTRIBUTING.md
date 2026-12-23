@@ -45,7 +45,7 @@ genuinely open questions worth investigating:
   saturated, so something else is setting the pace.
 - **Glass-to-glass latency.** Never measured properly. It feels good, which is
   not a number.
-- **Testing on other macOS versions.** Encore is verified on macOS 26.5.
+- **Testing on other macOS versions.** Encore is verified on macOS 26.5 and 27.
   Reports from 14.x and 15.x are valuable. Run the probe and open an issue with
   the output either way.
 

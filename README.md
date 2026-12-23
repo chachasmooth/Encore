@@ -19,30 +19,36 @@ Turn it into a second display for your new one.
 
 ## Status
 
-It works end to end. Install it on both Macs, pair them with a six digit code, and the spare becomes a second display you can drag windows onto.
+It works end to end. Install it on both Macs, pair them with a short code, and the spare becomes a second display you can drag windows onto.
 
 Verified across two Macs over Wi-Fi, an M5 MacBook Air streaming to an M1 Air: 47 to 49 fps, peaking at 51 Mb/s while a window was dragged around. Windows dropped onto the second screen land there and stay there. The cursor crosses onto it.
 
 | Milestone | State |
 |---|---|
-| **1. Virtual display** | Working, verified on macOS 26.5 |
-| **2. Capture frames off that display** | Working, verified on macOS 26.5 |
-| **3. Encode and decode as HEVC** | Working, verified on macOS 26.5 |
+| **1. Virtual display** | Working, verified on macOS 26.5 and 27 |
+| **2. Capture frames off that display** | Working, verified on macOS 26.5 and 27 |
+| **3. Encode and decode as HEVC** | Working, verified on macOS 26.5 and 27 |
 | **4. Send frames over the network** | Working, verified across two Macs |
 | **5. Client that displays them fullscreen** | Working, verified across two Macs |
 | **6. One app, pick a role, done** | Working, unsigned so it needs one command to open |
 
-Still rough in places. It has been tested by one person on two machines, so expect to find things I have not. I am not a developer and this is my first project, which is worth knowing before you read the source.
+Still rough in places. It has been tested by one person, so expect to find things I have not.
+
+**Version 0.4.0 has only been tested on one Mac**, with the host and the spare running side by side on macOS 27. The two-Mac results above are from earlier versions. I no longer have a second Mac, so if you have two, a [compatibility report](https://github.com/chachasmooth/Encore/issues/new?template=compatibility_report.yml) would really help, even if everything works.
+
+I am not a developer and this is my first project, which is worth knowing before you read the source.
 
 ## What it does
 
-Open Encore on both Macs, pair them with a six digit code, and the spare one becomes a second display for the main one. Drag windows onto it, park your reference docs there, extend your desktop the way you would with any monitor.
+Open Encore on both Macs, pair them with a short code, and the spare one becomes a second display for the main one. Drag windows onto it, park your reference docs there, extend your desktop the way you would with any monitor.
 
 macOS treats it as attached hardware. The cursor crosses onto it. Windows remember where they were. It appears in System Settings alongside anything else you have plugged in.
 
 ## What it won't do
 
-Apple provides no supported way to turn one Mac into a display for another. Sidecar covers iPads and stops there. Encore fills that gap with private system API, which carries real costs. See [Caveats](#caveats).
+It will not replace what macOS already has if that works for you. [AirPlay to Mac](https://support.apple.com/en-us/108046) lets one Mac act as a display for another, on most Macs from 2018 onwards running macOS 12 or later. It is built in and supported by Apple, so try it first. Encore is an open source alternative that sends the spare's full native resolution. The two have not been measured against each other.
+
+Encore is built on private system API, which carries real costs. See [Caveats](#caveats).
 
 Protected video will not show up. Netflix, Apple TV+ and anything else using DRM will render as a black rectangle. macOS blocks screen capture of protected content at a level no application can reach around.
 
@@ -60,7 +66,7 @@ A compressed stream needs a few Mb/s, which any modern Wi-Fi handles comfortably
 
 A Thunderbolt cable or a pair of USB-C Ethernet adapters will both be faster and steadier, and they work with no extra setup because the transport is ordinary TCP over whichever interface exists. Neither is required.
 
-Encore pairs with a six digit code shown on the host. That code becomes the TLS pre-shared key for the connection, so a machine that does not have it cannot complete the handshake and never receives a frame.
+Encore pairs with a twelve character code shown on the host, new each time you start it. That code becomes the TLS pre-shared key for the connection, so a machine that does not have it cannot complete the handshake and never receives a frame. Both Macs need the same version of Encore.
 
 ### Supported panels
 
@@ -126,7 +132,7 @@ xattr -dr com.apple.quarantine /Applications/Encore.app
 
 Open Encore on both Macs.
 
-On the Mac you want to extend, choose **Extend this Mac**, pick which MacBook is acting as the screen and which edge it sits on, then press Start. It shows a six digit code.
+On the Mac you want to extend, choose **Extend this Mac**, pick which MacBook is acting as the screen and which edge it sits on, then press Start. It shows a twelve character code.
 
 On the spare, choose **Be the second screen** and enter that code. It fills the screen and starts drawing. Escape leaves fullscreen, and the host has a Stop button that ends the session from the other end.
 
@@ -217,7 +223,8 @@ Only one virtual display can exist on the machine at a time. Not one per process
 - [x] Pairing, so the two Macs find each other without configuration
 - [x] Client rendering the stream fullscreen
 - [x] Single app bundle with a host and client role picker
-- [x] Verify across two machines over real Wi-Fi, windows and all
+- [x] Verify across two machines over real Wi-Fi, windows and all (before 0.4.0)
+- [ ] Verify 0.4.0 across two machines
 - [ ] Measure true glass-to-glass latency
 - [ ] Work out why the stream settles around 47 fps rather than 60
 - [ ] Signed, notarized releases
