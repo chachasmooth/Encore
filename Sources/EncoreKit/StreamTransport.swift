@@ -104,7 +104,7 @@ public final class StreamServer {
     private static let maxPending = 16
 
     private let pairingCode: String
-    private let serviceName: String
+    private let serviceName: String?
     private let queue = DispatchQueue(label: "com.encore.server")
 
     /// Marks `queue` so code can tell whether it is already running on it.
@@ -138,7 +138,9 @@ public final class StreamServer {
     public var onClientDisconnected: ((Error?) -> Void)?
     public var onError: ((Error) -> Void)?
 
-    public init(pairingCode: String, serviceName: String) {
+    /// - Parameter serviceName: Name to advertise over Bonjour, or nil to listen
+    ///   without being discoverable.
+    public init(pairingCode: String, serviceName: String?) {
         self.pairingCode = pairingCode
         self.serviceName = serviceName
         queue.setSpecific(key: Self.queueKey, value: ())
@@ -147,8 +149,10 @@ public final class StreamServer {
     public func start(completion: @escaping (Error?) -> Void) {
         do {
             let listener = try NWListener(using: StreamTransport.parameters(pairingCode: pairingCode))
-            listener.service = NWListener.Service(name: serviceName,
-                                                  type: StreamTransport.serviceType)
+            if let serviceName {
+                listener.service = NWListener.Service(name: serviceName,
+                                                      type: StreamTransport.serviceType)
+            }
             // Reported exactly once. Previously only .ready and .failed were
             // handled, so a listener stuck in .waiting never reported anything
             // and the host looked started while nothing was accepting

@@ -16,6 +16,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A machine that connects without finishing the handshake can no longer block
   the real client from pairing.
 
+### Fixed
+
+- A failed pairing now says to check the code, instead of claiming the other Mac
+  stopped sharing.
+
 ## [0.3.0] - 2026-08-02
 
 Renamed from Understudy to Encore.

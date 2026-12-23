@@ -339,6 +339,7 @@ struct ClientView: View {
                         .disabled(!PairingCode.isComplete(code) || session != nil)
                     if !statusText.isEmpty {
                         Text(statusText).font(.callout).foregroundStyle(.secondary)
+                            .multilineTextAlignment(.center)
                     }
                 }
                 .padding(40)
@@ -395,7 +396,6 @@ struct ClientView: View {
                 // Leave fullscreen before anything else, or the window is left
                 // as a black fullscreen shell with no way back to the code entry.
                 showingVideo = false
-                statusText = "The other Mac stopped sharing."
                 layer.flush()
                 self.session = nil
                 leaveFullScreenAndResize(windowBox.window)

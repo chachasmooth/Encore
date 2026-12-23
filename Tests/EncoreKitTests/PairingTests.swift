@@ -1,3 +1,4 @@
+import Foundation
 import Network
 import XCTest
 @testable import EncoreKit
@@ -26,7 +27,9 @@ final class PairingHandshakeTests: XCTestCase {
     private var port: NWEndpoint.Port!
 
     override func setUpWithError() throws {
-        server = StreamServer(pairingCode: code, serviceName: "Encore Tests")
+        // Not advertised: macOS can keep listing a test host after it exits, and
+        // a real Encore on the network would then try to join it.
+        server = StreamServer(pairingCode: code, serviceName: nil)
         let ready = expectation(description: "listening")
         server.start { error in
             XCTAssertNil(error)
@@ -84,5 +87,36 @@ final class PairingHandshakeTests: XCTestCase {
         wait(for: [paired], timeout: 3)
         wait(for: [hungUp], timeout: StreamServer.handshakeTimeout + 2)
         XCTAssertTrue(server.isConnected, "dropping the stranger must not drop the client")
+    }
+
+    /// Runs a session until it disconnects and returns the last thing it said.
+    private func lastStatus(code: String, onConnected: @escaping () -> Void = {}) -> String? {
+        let session = ClientSession(pairingCode: code)
+        session.pairingTimeout = 1
+        let lock = NSLock()
+        var last: String?
+        let ended = expectation(description: "session ended")
+        session.onStatus = { text in lock.lock(); last = text; lock.unlock() }
+        session.onConnected = onConnected
+        session.onDisconnected = { _ in
+            session.onDisconnected = nil
+            ended.fulfill()
+        }
+        session.connect(to: .hostPort(host: "127.0.0.1", port: port))
+        wait(for: [ended], timeout: 5)
+        lock.lock(); defer { lock.unlock() }
+        return last
+    }
+
+    func testWrongCodeSaysSo() {
+        let status = lastStatus(code: "ZZZZ-ZZZZ-ZZZZ")
+        XCTAssertTrue(status?.hasPrefix("Couldn't pair. Check the code") == true, status ?? "nothing")
+    }
+
+    func testHostStoppingSaysSo() {
+        let status = lastStatus(code: code) { [server] in
+            DispatchQueue.global().asyncAfter(deadline: .now() + 0.3) { server?.stop() }
+        }
+        XCTAssertEqual(status, "The other Mac stopped sharing.")
     }
 }

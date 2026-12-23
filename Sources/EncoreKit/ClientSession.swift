@@ -15,6 +15,8 @@ public final class ClientSession {
     private var connecting = false
     private var connected = false
     private var attempt: DispatchWorkItem?
+    /// How long to try before giving up. Tests shorten it.
+    var pairingTimeout: TimeInterval = 10
     private var awaitingKeyframe = false
     private var _framesReceived = 0
     private var _keyframesReceived = 0
@@ -49,34 +51,7 @@ public final class ClientSession {
     private func wire() {
         client.onHostsChanged = { [weak self] results in
             guard let self, let first = results.first else { return }
-            state.lock()
-            let alreadyConnecting = connecting
-            connecting = true
-            state.unlock()
-            guard !alreadyConnecting else { return }
-
-            if case let .service(name, _, _, _) = first.endpoint {
-                onStatus?("Found \(name). Pairing...")
-            }
-            client.connect(to: first.endpoint)
-
-            // Bonjour records outlive the process that published them, so a
-            // host that has stopped is still advertised and NWConnection will
-            // retry that dead address forever rather than failing. Without a
-            // deadline the client simply sits on "Pairing..." indefinitely.
-            let deadline = DispatchWorkItem { [weak self] in
-                guard let self else { return }
-                state.lock()
-                let stillTrying = !connected
-                if stillTrying { connecting = false }
-                state.unlock()
-                guard stillTrying else { return }
-                client.disconnect()
-                onStatus?("No answer from that Mac. Check it still has \"Extend this Mac\" running, then try again.")
-            }
-            attempt?.cancel()
-            attempt = deadline
-            DispatchQueue.global().asyncAfter(deadline: .now() + 10, execute: deadline)
+            connect(to: first.endpoint)
         }
 
         client.onConnected = { [weak self] in
@@ -89,7 +64,14 @@ public final class ClientSession {
 
         client.onDisconnected = { [weak self] error in
             guard let self else { return }
-            state.lock(); format = nil; connecting = false; connected = false; state.unlock()
+            state.lock()
+            let wasConnected = connected
+            format = nil; connecting = false; connected = false
+            state.unlock()
+            attempt?.cancel()
+            // Only true of a session that got going. A failed attempt ends here
+            // too, and has already said what went wrong.
+            if wasConnected { onStatus?("The other Mac stopped sharing.") }
             onDisconnected?(error)
         }
 
@@ -146,6 +128,41 @@ public final class ClientSession {
                 if inspect { inspectKeyframe(sample) }
             }
         }
+    }
+
+    /// Pairs with one host, unless an attempt is already under way.
+    func connect(to endpoint: NWEndpoint) {
+        state.lock()
+        let alreadyConnecting = connecting
+        connecting = true
+        state.unlock()
+        guard !alreadyConnecting else { return }
+
+        if case let .service(name, _, _, _) = endpoint {
+            onStatus?("Found \(name). Pairing...")
+        }
+        client.connect(to: endpoint)
+
+        // Bonjour records outlive the process that published them, so a
+        // host that has stopped is still advertised and NWConnection will
+        // retry that dead address forever rather than failing. A wrong code
+        // looks the same: for a host found over Bonjour, the refused handshake
+        // is never reported here and the connection stays in .preparing.
+        // Without a deadline the client sits on "Pairing..." indefinitely, and
+        // with one it cannot tell which happened, so the message covers both.
+        let deadline = DispatchWorkItem { [weak self] in
+            guard let self else { return }
+            state.lock()
+            let stillTrying = !connected
+            if stillTrying { connecting = false }
+            state.unlock()
+            guard stillTrying else { return }
+            client.disconnect()
+            onStatus?("Couldn't pair. Check the code, that the other Mac is still waiting, and that both run the same version of Encore.")
+        }
+        attempt?.cancel()
+        attempt = deadline
+        DispatchQueue.global().asyncAfter(deadline: .now() + pairingTimeout, execute: deadline)
     }
 
     /// Decodes one keyframe and reports what came out, including a PNG on disk.
