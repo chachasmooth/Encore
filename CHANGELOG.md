@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+
+- The spare no longer saves a picture of the shared screen each time it
+  connects. It is now an off-by-default troubleshooting setting, described in the
+  README. Earlier versions left one at `~/Library/Logs/Encore/client-keyframe.png`
+  on the spare, which is safe to delete.
+
 ## [0.4.0] - 2026-12-23
 
 Tested on one Mac only, running both roles. Not yet verified across two.

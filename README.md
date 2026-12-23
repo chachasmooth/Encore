@@ -156,7 +156,15 @@ If you want to keep Universal Control, put Encore on an edge it is not using. Ab
 
 The spare shows a small box in the top left corner if three seconds pass with no new frame. It stays hidden the rest of the time. It reports how many frames and keyframes have arrived, how long ago the last one was, and what the first keyframe decoded to.
 
-That last line is the useful one. The client decodes its first keyframe itself and writes it to `~/Library/Logs/Encore/client-keyframe.png`, so you can open the file and see what actually came across rather than guessing from a black screen. A frame count that climbs while the screen stays black means something is wrong with drawing it, not with sending it.
+That last line is the useful one. The spare decodes its first keyframe a second time and measures it, so a peak above zero means a real picture arrived. A frame count that climbs while the screen stays black means something is wrong with drawing it, not with sending it.
+
+To see that keyframe for yourself, run this on the spare, reopen Encore and connect:
+
+```bash
+defaults write io.github.chachasmooth.encore SaveFirstKeyframe -bool true
+```
+
+Each connection then saves its first keyframe to `~/Library/Logs/Encore/client-keyframe.png`, replacing the last one. It is a picture of whatever is on the shared screen, so this is off by default. Afterwards, delete the file and turn it off again with `defaults delete io.github.chachasmooth.encore SaveFirstKeyframe`.
 
 An idle desktop legitimately sends almost nothing, because ScreenCaptureKit only produces a frame when something changes. A heartbeat covers that once a second. Low numbers on a still screen are normal.
 

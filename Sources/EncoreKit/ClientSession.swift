@@ -26,7 +26,7 @@ public final class ClientSession {
     /// `AVSampleBufferDisplayLayer` decodes privately and shows black when that
     /// fails, so a broken stream and an empty desktop look identical from the
     /// outside while the frame counter climbs in both. This decodes the same
-    /// bitstream somewhere the result can be measured and written to a file.
+    /// bitstream somewhere the result can be measured.
     private let inspector = FrameDecoder()
     private var inspected = false
 
@@ -156,7 +156,10 @@ public final class ClientSession {
         DispatchQueue.global().asyncAfter(deadline: .now() + pairingTimeout, execute: deadline)
     }
 
-    /// Decodes one keyframe and reports what came out, including a PNG on disk.
+    /// Decodes one keyframe and reports what came out.
+    ///
+    /// Saves it as a PNG only if the user has set `SaveFirstKeyframe`, because it
+    /// is a picture of whatever is on their screen.
     ///
     /// Three outcomes, and they mean different things. A decode failure says the
     /// bytes reaching the client are not a usable stream. A successful decode with
@@ -170,11 +173,14 @@ public final class ClientSession {
                 onFirstKeyframeInspected?("keyframe did not decode: \(error.localizedDescription)")
             case .success(let buffer):
                 let (mean, peak) = FrameInspection.brightness(buffer)
-                let path = FrameInspection.savePNG(buffer, named: "client-keyframe.png")
+                var saved = ""
+                if UserDefaults.standard.bool(forKey: "SaveFirstKeyframe") {
+                    saved = FrameInspection.savePNG(buffer, named: "client-keyframe.png") ?? "(png not written)"
+                }
                 onFirstKeyframeInspected?(String(
                     format: "keyframe %dx%d  mean %.3f  peak %d  %@",
                     CVPixelBufferGetWidth(buffer), CVPixelBufferGetHeight(buffer),
-                    mean, peak, path ?? "(png not written)"))
+                    mean, peak, saved))
             }
         }
     }
