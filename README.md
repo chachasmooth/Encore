@@ -32,11 +32,8 @@ Verified across two Macs over Wi-Fi, an M5 MacBook Air streaming to an M1 Air: 4
 | **5. Client that displays them fullscreen** | Working, verified across two Macs |
 | **6. One app, pick a role, done** | Working, unsigned so it needs one command to open |
 
-Still rough in places. It has been tested by one person, so expect to find things I have not.
+Still rough in places. It has been tested by one person (me), so expect to find things I have not.
 
-**Versions 0.4.0 and 0.4.1 have only been tested on one Mac**, with the host and the spare running side by side on macOS 27. The two-Mac results above are from earlier versions. I no longer have a second Mac, so if you have two, a [compatibility report](https://github.com/chachasmooth/Encore/issues/new?template=compatibility_report.yml) would really help, even if everything works.
-
-I am not a developer and this is my first project, which is worth knowing before you read the source.
 
 ## What it does
 
